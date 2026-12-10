@@ -24,7 +24,7 @@ inner() {
     sleep 0.2
   done
 
-  trap 'kill $(jobs -p) 2>/dev/null; exit' INT TERM EXIT
+  trap 'kill $(jobs -p) 2>/dev/null; exit' INT TERM HUP EXIT
 
   dnsmasq --no-daemon --conf-file=/dev/null --port=0 \
     --interface=br0 --bind-interfaces \
@@ -76,7 +76,7 @@ main() {
     pg_ctl -D "$lab/pg" -m fast stop >/dev/null 2>&1 || true
   }
   trap cleanup EXIT
-  trap 'exit 130' INT TERM
+  trap 'exit 130' INT TERM HUP
 
   unshare --user --map-root-user --net --pid --fork --kill-child=SIGTERM "$0" __inner &
   local ns=$!
