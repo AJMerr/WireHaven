@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <symbol id="mark" viewBox="0 0 32 32">
+    <rect x="3" y="5" width="26" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>
+    <rect x="3" y="13" width="26" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>
+    <rect x="3" y="21" width="26" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>
+    <circle cx="8" cy="8" r="1.5" fill="#2a63d4"/>
+    <circle cx="8" cy="16" r="1.5" fill="#d9960d"/>
+    <circle cx="8" cy="24" r="1.5" fill="#2e9e5b"/>
+  </symbol>
+  <use href="#mark" color="#16202b"/>
+</svg>

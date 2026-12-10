@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#eef1f4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f1720" media="(prefers-color-scheme: dark)">
+  <title>WireHaven</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <a class="wordmark" href="/">
+      <svg aria-hidden="true" viewBox="0 0 32 32"><use href="/icon.svg#mark"></use></svg>
+      WireHaven
+    </a>
+    <p class="summary" id="summary" aria-live="polite"></p>
+  </header>
+  <main>
+    <h1>Hosts</h1>
+    <wh-host-list></wh-host-list>
+  </main>
+</body>
+</html>
