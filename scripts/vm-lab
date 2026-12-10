@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Manages a libvirt lab for testing WireHaven against UEFI VMs.
+#
+#   scripts/vm-lab up          create and start the lab network
+#   scripts/vm-lab vm NAME     create a UEFI VM that PXE boots on it
+#   scripts/vm-lab down        remove the lab's VMs and network
+#
+# The network (wirehaven-lab on bridge virbr-wh, 10.43.0.0/24) is isolated: libvirt's DHCP
+# stands in for the home router and VMs have no route out. Serve it from the host with
+#   WIREHAVEN_NETBOOT_INTERFACE=virbr-wh docker compose up --build
+set -euo pipefail
+
+export LIBVIRT_DEFAULT_URI=qemu:///system
+network=wirehaven-lab
+vm_prefix=wh-
+
+network_xml() {
+  cat <<'EOF'
+<network>
+  <name>wirehaven-lab</name>
+  <bridge name="virbr-wh" stp="on" delay="0"/>
+  <ip address="10.43.0.1" netmask="255.255.255.0">
+    <dhcp>
+      <range start="10.43.0.100" end="10.43.0.200"/>
+    </dhcp>
+  </ip>
+</network>
+EOF
+}
+
+up() {
+  if ! virsh net-info "$network" >/dev/null 2>&1; then
+    virsh net-define <(network_xml) >/dev/null
+  fi
+  if [[ $(virsh net-info "$network" | awk '/^Active:/ {print $2}') != yes ]]; then
+    virsh net-start "$network" >/dev/null
+  fi
+  echo "Lab network $network is up on virbr-wh (10.43.0.1)."
+}
+
+vm() {
+  local name=${1:?usage: vm-lab vm NAME}
+  up
+  virt-install \
+    --name "$vm_prefix$name" \
+    --memory 4096 --vcpus 2 --cpu host-passthrough --machine q35 \
+    --boot uefi,firmware.feature0.name=secure-boot,firmware.feature0.enabled=no \
+    --network network="$network",model=virtio,boot.order=1 \
+    --disk size=20,bus=virtio,boot.order=2 \
+    --osinfo archlinux \
+    --import --noautoconsole >/dev/null
+  echo "VM $vm_prefix$name is PXE booting. Watch it with: virt-manager --connect qemu:///system --show-domain-console $vm_prefix$name"
+}
+
+down() {
+  local domain
+  for domain in $(virsh list --all --name | grep "^$vm_prefix" || true); do
+    virsh destroy "$domain" >/dev/null 2>&1 || true
+    virsh undefine "$domain" --nvram --remove-all-storage >/dev/null
+    echo "Removed VM $domain."
+  done
+  if virsh net-info "$network" >/dev/null 2>&1; then
+    virsh net-destroy "$network" >/dev/null 2>&1 || true
+    virsh net-undefine "$network" >/dev/null
+    echo "Removed lab network $network."
+  fi
+}
+
+case ${1:-} in
+  up) up ;;
+  vm) vm "${2:-}" ;;
+  down) down ;;
+  *) sed -n '3,6p' "$0" | sed 's/^# //'; exit 2 ;;
+esac
