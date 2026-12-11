@@ -46,7 +46,7 @@ vm() {
     --memory 4096 --vcpus 2 --cpu host-passthrough --machine q35 \
     --boot uefi,firmware.feature0.name=secure-boot,firmware.feature0.enabled=no \
     --network network="$network",model=virtio,boot.order=1 \
-    --disk size=20,bus=virtio,boot.order=2 \
+    --disk size=20,bus=virtio,boot.order=2,serial="$vm_prefix$name-disk" \
     --osinfo archlinux \
     --import --noautoconsole >/dev/null
   echo "VM $vm_prefix$name is PXE booting. Watch it with: virt-manager --connect qemu:///system --show-domain-console $vm_prefix$name"

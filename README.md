@@ -22,6 +22,16 @@ docker compose up -d --build
 
 The admin UI listens on http://127.0.0.1:8080. Machines that boot from the network appear there once they register. The firewall must allow UDP 67, 69 and 4011 and TCP 8081 on that interface.
 
+To install a machine, open it in the host list and choose **Deploy Arch Linux**:
+
+1. Pick the hostname, the disk, the first user and the region.
+2. Retype the hostname and the disk's serial to confirm. The disk is erased.
+3. Boot the machine from the network.
+
+The install takes a few minutes and streams its progress to the host list. Then the machine reboots into Arch Linux with KDE Plasma. Packages come through WireHaven's cache, so later installs are faster.
+
+Machines must use UEFI with Secure Boot off and keep network boot first in their boot order. WireHaven's boot menu then starts the local disk unless an install is queued.
+
 ## Development
 
 Install the dev tools from your distro, or enter the Nix dev shell with `nix develop`. On Arch:
