@@ -15,12 +15,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ajmerr/wirehaven/internal/buildinfo"
 	"github.com/ajmerr/wirehaven/internal/facts"
 )
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: wirehaven-agent register --server URL")
+		fmt.Fprintln(os.Stderr, "usage: wirehaven-agent register --server URL | version")
 		os.Exit(2)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -30,6 +31,8 @@ func main() {
 	switch os.Args[1] {
 	case "register":
 		err = register(ctx, os.Args[2:])
+	case "version":
+		fmt.Println(buildinfo.Version())
 	default:
 		err = fmt.Errorf("unknown command %q", os.Args[1])
 	}
