@@ -21,7 +21,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: wirehaven-agent register --server URL | version")
+		fmt.Fprintln(os.Stderr, "usage: wirehaven-agent register|install --server URL | version")
 		os.Exit(2)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -31,6 +31,8 @@ func main() {
 	switch os.Args[1] {
 	case "register":
 		err = register(ctx, os.Args[2:])
+	case "install":
+		err = install(ctx, os.Args[2:])
 	case "version":
 		fmt.Println(buildinfo.Version())
 	default:
