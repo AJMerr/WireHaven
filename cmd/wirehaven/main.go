@@ -21,6 +21,8 @@ import (
 
 	"github.com/ajmerr/wirehaven/internal/buildinfo"
 	"github.com/ajmerr/wirehaven/internal/db"
+	"github.com/ajmerr/wirehaven/internal/deploy"
+	"github.com/ajmerr/wirehaven/internal/events"
 	"github.com/ajmerr/wirehaven/internal/inventory"
 	"github.com/ajmerr/wirehaven/internal/liveimage"
 	"github.com/ajmerr/wirehaven/internal/netboot"
@@ -92,24 +94,35 @@ func run(ctx context.Context, c config) error {
 	}
 	defer pool.Close()
 
-	inv := inventory.New(pool)
+	broker := events.NewBroker()
+	inv := inventory.New(pool, broker)
 	archMirror := strings.TrimSuffix(c.archMirror, "/")
 	live := liveimage.New(filepath.Join(c.dataDir, "live"), archMirror+"/iso")
 	packages := pkgcache.New(filepath.Join(c.dataDir, "cache", "archlinux"), archMirror, pkgcache.Pacman)
 	lanAddr := net.JoinHostPort(ip.String(), strconv.Itoa(c.bootPort))
 	baseURL := "http://" + lanAddr
+	deployments := deploy.New(pool, inv, broker, []string{
+		baseURL + "/mirror/archlinux/$repo/os/$arch",
+		archMirror + "/$repo/os/$arch",
+	})
 
 	lan := http.NewServeMux()
-	(&netboot.Boot{BaseURL: baseURL, Hosts: inv, Live: live}).Register(lan)
+	(&netboot.Boot{BaseURL: baseURL, Hosts: inv, Deployments: deployments, Live: live}).Register(lan)
 	lan.HandleFunc("POST /api/v1/register", inv.HandleRegister)
 	lan.Handle("GET /mirror/archlinux/{path...}", packages)
+	lan.HandleFunc("GET /api/v1/deployments/{id}/plan", deployments.HandlePlan)
+	lan.HandleFunc("POST /api/v1/deployments/{id}/events", deployments.HandleEvent)
 	lan.HandleFunc("GET /dl/wirehaven-agent", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, c.agentBinary)
 	})
 
 	admin := http.NewServeMux()
 	admin.HandleFunc("GET /api/v1/hosts", inv.HandleList)
-	admin.HandleFunc("GET /api/v1/events", inv.HandleEvents)
+	admin.Handle("GET /api/v1/events", broker)
+	admin.HandleFunc("GET /api/v1/deployments", deployments.HandleLatest)
+	admin.HandleFunc("POST /api/v1/hosts/{id}/deployments", deployments.HandleQueue)
+	admin.HandleFunc("POST /api/v1/deployments/{id}/cancel", deployments.HandleCancel)
+	admin.HandleFunc("GET /api/v1/deployments/{id}/log", deployments.HandleLog)
 	admin.Handle("GET /", web.Handler())
 
 	g, ctx := errgroup.WithContext(ctx)
@@ -138,7 +151,7 @@ func run(ctx context.Context, c config) error {
 			network, addr = "unix", path
 			os.Remove(path)
 		}
-		return serveHTTP(ctx, "admin", network, addr, admin)
+		return serveHTTP(ctx, "admin", network, addr, guardAdmin(c.adminListen, admin))
 	})
 	return g.Wait()
 }
@@ -184,4 +197,34 @@ func envOr(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// guardAdmin rejects cross-origin writes, so another site open in the admin's browser can't
+// queue an install. On a loopback listener it also rejects other host names, which is how
+// DNS rebinding reaches a localhost-only service.
+func guardAdmin(listen string, h http.Handler) http.Handler {
+	h = http.NewCrossOriginProtection().Handler(h)
+	host, _, err := net.SplitHostPort(listen)
+	if err != nil || !isLoopback(host) {
+		return h
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name, _, err := net.SplitHostPort(r.Host)
+		if err != nil {
+			name = r.Host
+		}
+		if !isLoopback(name) {
+			http.Error(w, "this address only answers to localhost", http.StatusMisdirectedRequest)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
+}
+
+func isLoopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
