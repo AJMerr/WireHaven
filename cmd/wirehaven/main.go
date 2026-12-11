@@ -19,6 +19,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	"github.com/ajmerr/wirehaven/internal/buildinfo"
 	"github.com/ajmerr/wirehaven/internal/db"
 	"github.com/ajmerr/wirehaven/internal/inventory"
 	"github.com/ajmerr/wirehaven/internal/liveimage"
@@ -49,7 +50,12 @@ func main() {
 	flag.StringVar(&c.agentBinary, "agent-binary", "", "path to wirehaven-agent (default: next to this executable)")
 	flag.StringVar(&c.archMirror, "arch-mirror", "https://geo.mirror.pkgbuild.com/iso/", "Arch mirror iso/ directory")
 	flag.StringVar(&c.archRelease, "arch-release", "latest", "Arch live image release, e.g. 2026.12.01")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println(buildinfo.Version())
+		return
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -63,6 +69,7 @@ func run(ctx context.Context, c config) error {
 	if c.netbootInterface == "" || c.databaseURL == "" || c.ipxeEFI == "" {
 		return errors.New("--netboot-interface, --database-url and --ipxe-efi are required")
 	}
+	slog.Info("starting WireHaven", "version", buildinfo.Version())
 	if c.agentBinary == "" {
 		exe, err := os.Executable()
 		if err != nil {
