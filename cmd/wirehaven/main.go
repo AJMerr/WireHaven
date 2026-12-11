@@ -24,6 +24,7 @@ import (
 	"github.com/ajmerr/wirehaven/internal/inventory"
 	"github.com/ajmerr/wirehaven/internal/liveimage"
 	"github.com/ajmerr/wirehaven/internal/netboot"
+	"github.com/ajmerr/wirehaven/internal/pkgcache"
 	"github.com/ajmerr/wirehaven/web"
 )
 
@@ -48,7 +49,7 @@ func main() {
 	flag.StringVar(&c.dataDir, "data-dir", envOr("WIREHAVEN_DATA_DIR", "/var/lib/wirehaven"), "directory for cached images")
 	flag.StringVar(&c.ipxeEFI, "ipxe-efi", os.Getenv("WIREHAVEN_IPXE_EFI"), "path to the x86-64 UEFI iPXE binary")
 	flag.StringVar(&c.agentBinary, "agent-binary", "", "path to wirehaven-agent (default: next to this executable)")
-	flag.StringVar(&c.archMirror, "arch-mirror", "https://geo.mirror.pkgbuild.com/iso/", "Arch mirror iso/ directory")
+	flag.StringVar(&c.archMirror, "arch-mirror", "https://geo.mirror.pkgbuild.com", "Arch mirror base URL, for packages and the live image")
 	flag.StringVar(&c.archRelease, "arch-release", "latest", "Arch live image release, e.g. 2026.12.01")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
@@ -92,13 +93,16 @@ func run(ctx context.Context, c config) error {
 	defer pool.Close()
 
 	inv := inventory.New(pool)
-	live := liveimage.New(filepath.Join(c.dataDir, "live"), c.archMirror)
+	archMirror := strings.TrimSuffix(c.archMirror, "/")
+	live := liveimage.New(filepath.Join(c.dataDir, "live"), archMirror+"/iso")
+	packages := pkgcache.New(filepath.Join(c.dataDir, "cache", "archlinux"), archMirror, pkgcache.Pacman)
 	lanAddr := net.JoinHostPort(ip.String(), strconv.Itoa(c.bootPort))
 	baseURL := "http://" + lanAddr
 
 	lan := http.NewServeMux()
 	(&netboot.Boot{BaseURL: baseURL, Hosts: inv, Live: live}).Register(lan)
 	lan.HandleFunc("POST /api/v1/register", inv.HandleRegister)
+	lan.Handle("GET /mirror/archlinux/{path...}", packages)
 	lan.HandleFunc("GET /dl/wirehaven-agent", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, c.agentBinary)
 	})
