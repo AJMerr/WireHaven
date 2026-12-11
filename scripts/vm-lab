@@ -56,7 +56,7 @@ down() {
   local domain
   for domain in $(virsh list --all --name | grep "^$vm_prefix" || true); do
     virsh destroy "$domain" >/dev/null 2>&1 || true
-    virsh undefine "$domain" --nvram --remove-all-storage >/dev/null
+    virsh undefine "$domain" --nvram --managed-save --remove-all-storage >/dev/null
     echo "Removed VM $domain."
   done
   if virsh net-info "$network" >/dev/null 2>&1; then

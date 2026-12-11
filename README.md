@@ -24,10 +24,15 @@ The admin UI listens on http://127.0.0.1:8080. Machines that boot from the netwo
 
 ## Development
 
-Everything runs from the Nix dev shell:
+Install the dev tools from your distro, or enter the Nix dev shell with `nix develop`. On Arch:
 
 ```sh
-nix develop
+sudo pacman -S --needed go postgresql qemu-base dnsmasq socat passt edk2-ovmf ipxe
+```
+
+Then start the lab:
+
+```sh
 scripts/lab            # or scripts/lab --headless
 ```
 
