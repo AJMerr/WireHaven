@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Runs a dev WireHaven server and a PXE-booting VM on a rootless, isolated network.
 #
-#   nix develop -c scripts/lab [--headless]
+#   scripts/lab [--headless]
+#
+# Tools come from `nix develop` or the distro's packages (see README). Firmware paths default
+# to where Arch and Debian install them; WIREHAVEN_IPXE_EFI and WIREHAVEN_OVMF_* override them.
 #
 # The lab network (10.42.0.0/24) lives in its own namespace: dnsmasq stands in for the
 # home router's DHCP, the VM has no route out, and only the server reaches the internet
@@ -60,8 +63,36 @@ start_postgres() {
   createdb -h "$lab/pg" -U wirehaven wirehaven 2>/dev/null || true
 }
 
+require_tools() {
+  local missing=() tool
+  for tool in go initdb pg_ctl createdb qemu-system-x86_64 qemu-img dnsmasq ip pasta socat unshare pgrep; do
+    command -v "$tool" >/dev/null || missing+=("$tool")
+  done
+  if ((${#missing[@]})); then
+    echo "lab: missing ${missing[*]}" >&2
+    exit 1
+  fi
+}
+
+resolve_file() {
+  local var=$1 path
+  shift
+  [[ -n ${!var:-} ]] && return
+  for path; do
+    if [[ -f $path ]]; then
+      export "$var=$path"
+      return
+    fi
+  done
+  echo "lab: none of $* exist; install the package or set $var" >&2
+  exit 1
+}
+
 main() {
-  : "${WIREHAVEN_IPXE_EFI:?run inside nix develop}"
+  require_tools
+  resolve_file WIREHAVEN_IPXE_EFI /usr/share/ipxe/x86_64/ipxe.efi /usr/lib/ipxe/ipxe.efi
+  resolve_file WIREHAVEN_OVMF_CODE /usr/share/edk2/x64/OVMF_CODE.4m.fd /usr/share/OVMF/OVMF_CODE_4M.fd
+  resolve_file WIREHAVEN_OVMF_VARS /usr/share/edk2/x64/OVMF_VARS.4m.fd /usr/share/OVMF/OVMF_VARS_4M.fd
   [[ ${1:-} == --headless ]] && export HEADLESS=1
   mkdir -p "$lab"
 
