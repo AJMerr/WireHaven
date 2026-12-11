@@ -11,6 +11,17 @@ WireHaven is a self-hosted PWA for your homelab:
 
 > Status: early development. Machines that network-boot are discovered and inventoried; deployment comes next.
 
+## Running
+
+WireHaven runs with Docker Compose on a Linux machine wired to the same network as the machines it manages. It answers PXE alongside your router's DHCP, so the router needs no changes.
+
+```sh
+echo WIREHAVEN_NETBOOT_INTERFACE=enp3s0 > .env   # the LAN interface
+docker compose up -d --build
+```
+
+The admin UI listens on http://127.0.0.1:8080. Machines that boot from the network appear there once they register. The firewall must allow UDP 67, 69 and 4011 and TCP 8081 on that interface.
+
 ## Development
 
 Everything runs from the Nix dev shell:
@@ -21,6 +32,15 @@ scripts/lab            # or scripts/lab --headless
 ```
 
 The lab starts a WireHaven server and a VM on an isolated, rootless virtual network (no root, no changes to your machine's network). The VM PXE boots, loads the Arch live environment and registers itself. The admin UI is at http://127.0.0.1:8080. State and logs live in `.lab/`.
+
+To test the Docker deployment against libvirt VMs instead:
+
+```sh
+scripts/vm-lab up                                  # isolated network on virbr-wh
+WIREHAVEN_NETBOOT_INTERFACE=virbr-wh docker compose up -d --build
+scripts/vm-lab vm pxe1                             # a UEFI VM that PXE boots
+scripts/vm-lab down                                # remove the lab's VMs and network
+```
 
 ## License
 

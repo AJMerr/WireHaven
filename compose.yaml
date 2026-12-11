@@ -1,0 +1,44 @@
+name: wirehaven
+
+services:
+  wirehaven:
+    build: .
+    restart: unless-stopped
+    # PXE needs the real LAN: DHCP broadcasts, TFTP and the boot server all bind to the host's interface.
+    network_mode: host
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE, NET_RAW]
+    environment:
+      WIREHAVEN_NETBOOT_INTERFACE: ${WIREHAVEN_NETBOOT_INTERFACE:?set to the LAN interface PXE clients are on}
+      WIREHAVEN_ADMIN_LISTEN: ${WIREHAVEN_ADMIN_LISTEN:-127.0.0.1:8080}
+      WIREHAVEN_DATABASE_URL: host=/run/postgresql user=wirehaven dbname=wirehaven
+    volumes:
+      - data:/var/lib/wirehaven
+      - pgsocket:/run/postgresql
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    network_mode: none
+    command: ["postgres", "-c", "listen_addresses="]
+    environment:
+      POSTGRES_USER: wirehaven
+      POSTGRES_DB: wirehaven
+      # Reachable only through the socket volume shared with wirehaven.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - pgsocket:/var/run/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "/var/run/postgresql", "-U", "wirehaven"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+volumes:
+  data:
+  pgdata:
+  pgsocket:
