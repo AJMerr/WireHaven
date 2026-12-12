@@ -10,6 +10,8 @@
   --amber: light-dark(#b87b06, #e3a72f);
   --amber-soft: light-dark(#fbf1dc, #33280f);
   --green: light-dark(#2e9e5b, #4cc283);
+  --red: light-dark(#c0392b, #f0786a);
+  --red-soft: light-dark(#fbeceb, #3a1a17);
 
   --radius-unit: 6px;
   --space-1: 0.25rem;
@@ -147,6 +149,23 @@ wh-host-list {
   font-weight: 550;
 }
 
+.state[data-state="queued"],
+.state[data-state="installing"] { color: var(--cable); }
+.state[data-state="installed"] { color: var(--green); }
+.state[data-state="failed"] { color: var(--red); }
+
+.state small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.state > span:last-child { min-width: 0; }
+
 .led {
   width: 0.625rem;
   height: 0.625rem;
@@ -184,6 +203,8 @@ wh-host-list {
   color: var(--muted);
   font-size: 0.875rem;
 }
+
+.unit::details-content { grid-column: 1 / -1; }
 
 .unit-details {
   grid-column: 1 / -1;
@@ -225,6 +246,11 @@ wh-host-list {
 .notice.error { border-color: var(--amber); background: var(--amber-soft); }
 
 .unit.arrived .led { animation: arrive 1.2s ease-out 2; }
+.state[data-state="installing"] .led { animation: working 1.6s ease-in-out infinite; }
+
+@keyframes working {
+  50% { box-shadow: 0 0 0 6px color-mix(in oklab, currentColor 10%, transparent); }
+}
 
 @keyframes arrive {
   0%, 100% { box-shadow: 0 0 0 3px color-mix(in oklab, currentColor 22%, transparent); }
@@ -232,7 +258,8 @@ wh-host-list {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .unit.arrived .led { animation: none; }
+  .unit.arrived .led,
+  .state[data-state="installing"] .led { animation: none; }
 }
 
 /* Narrow screens: each unit stacks into a card-like block. */
@@ -264,4 +291,148 @@ wh-host-list {
   }
 
   .unit-details { padding-inline-start: var(--space-4); }
+}
+
+/* Deployment: the panel in a host's details, and the dialog that queues an install. */
+.deploy-panel {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--space-3);
+  max-width: 64rem;
+}
+
+.deploy-panel p { margin: 0; }
+.deploy-error { color: var(--red); }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.actions small { color: var(--muted); }
+
+.log {
+  margin: 0;
+  max-height: 22rem;
+  overflow: auto;
+  padding: var(--space-3) var(--space-4);
+  background: light-dark(#121a23, #0a1017);
+  color: #d6dee6;
+  border-radius: var(--radius-unit);
+  font: 0.8125rem/1.45 ui-monospace, "Cascadia Mono", "Source Code Pro", Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.log:empty::before { content: "Waiting for output…"; color: #8b9aa8; }
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-unit);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.button:disabled { cursor: not-allowed; opacity: 0.5; }
+.button.primary { background: var(--cable); color: #fff; }
+.button.danger { background: var(--red); color: #fff; }
+.button.quiet { background: var(--surface); color: var(--ink); border-color: var(--rule); }
+.button.quiet:hover:not(:disabled) { background: var(--surface-raised); }
+
+.deploy-dialog {
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: calc(var(--radius-unit) * 2);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.3);
+}
+
+.deploy-dialog::backdrop { background: rgb(8 14 20 / 0.55); }
+
+.deploy-dialog form {
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-6);
+}
+
+.deploy-dialog h2 {
+  margin: 0 0 var(--space-1);
+  font-size: 1.375rem;
+  letter-spacing: -0.015em;
+}
+
+.deploy-dialog header p { margin: 0; color: var(--muted); }
+
+.deploy-dialog fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.deploy-dialog legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-weight: 600;
+}
+
+.field {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  font-size: 0.875rem;
+}
+
+.field small { color: var(--muted); }
+
+.field input,
+.field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: 1rem;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-unit);
+}
+
+.field input:user-invalid { border-color: var(--red); }
+
+.deploy-dialog .danger-zone {
+  padding: var(--space-4);
+  background: var(--red-soft);
+  border: 1px solid color-mix(in oklab, var(--red) 40%, transparent);
+  border-radius: var(--radius-unit);
+}
+
+.danger-zone legend { float: left; width: 100%; }
+.danger-zone p { grid-column: 1 / -1; margin: 0; }
+.danger-zone code { font-size: 0.9em; }
+
+.form-error {
+  margin: 0;
+  color: var(--red);
+}
+
+.form-error:empty { display: none; }
+
+.deploy-dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
 }
